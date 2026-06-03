@@ -1,0 +1,6 @@
+venv/
+temp/
+results/
+*.zip
+yolov8x.pt
+__pycache__/

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ShopGuard AI — Shoplifting Detector</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;color:#111;}
+  .topbar{background:#fff;border-bottom:1px solid #e5e5e5;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand-icon{width:32px;height:32px;background:#E24B4A;border-radius:8px;display:flex;align-items:center;justify-content:center;}
+  .brand-icon svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .brand-name{font-size:15px;font-weight:600;color:#111;}
+  .api-status{display:flex;align-items:center;gap:6px;font-size:12px;color:#666;}
+  .dot{width:8px;height:8px;border-radius:50%;}
+  .dot.green{background:#639922;}
+  .dot.red{background:#E24B4A;}
+  .dot.gray{background:#aaa;}
+  .body{max-width:760px;margin:0 auto;padding:24px 16px;}
+  .card{background:#fff;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;margin-bottom:16px;}
+  .card-head{padding:13px 18px;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;gap:8px;}
+  .card-head span{font-size:13px;font-weight:600;color:#111;}
+  .card-head small{font-size:12px;color:#888;margin-left:auto;}
+  .upload-zone{margin:18px;border:2px dashed #ddd;border-radius:10px;padding:42px 20px;text-align:center;cursor:pointer;position:relative;transition:background .15s;}
+  .upload-zone:hover{background:#fafafa;border-color:#aaa;}
+  .upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+  .up-icon{font-size:36px;margin-bottom:10px;color:#bbb;}
+  .up-title{font-size:15px;font-weight:600;color:#222;margin-bottom:4px;}
+  .up-sub{font-size:12px;color:#888;}
+  .file-row{display:none;align-items:center;justify-content:space-between;padding:10px 18px;background:#f7f7f7;margin:0 18px 14px;border-radius:8px;}
+  .file-name{font-size:13px;font-weight:600;color:#222;}
+  .file-size{font-size:12px;color:#888;}
+  .preview-section{display:none;padding:0 18px 14px;}
+  .preview-section video{width:100%;border-radius:8px;background:#000;display:block;max-height:320px;object-fit:contain;}
+  .analyze-btn{display:none;align-items:center;justify-content:center;gap:8px;margin:0 18px 18px;padding:11px;background:#E24B4A;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;width:calc(100% - 36px);transition:opacity .15s;}
+  .analyze-btn:hover{opacity:.88;}
+  .progress-section{display:none;padding:0 18px 18px;}
+  .p-steps{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
+  .p-step{display:flex;align-items:center;gap:10px;font-size:13px;padding:9px 12px;border-radius:8px;}
+  .p-step.done{background:#EAF3DE;color:#3B6D11;}
+  .p-step.active{background:#f5f5f5;color:#111;font-weight:500;}
+  .p-step.waiting{color:#bbb;}
+  .pbar-track{height:5px;background:#eee;border-radius:99px;overflow:hidden;}
+  .pbar-fill{height:100%;background:#E24B4A;width:0%;border-radius:99px;transition:width .5s ease;}
+  .verdict-banner{margin:16px 18px;padding:14px 16px;border-radius:8px;display:flex;align-items:center;gap:14px;}
+  .verdict-banner.shop{background:#FCEBEB;}
+  .verdict-banner.norm{background:#EAF3DE;}
+  .v-icon{font-size:28px;flex-shrink:0;}
+  .v-title{font-size:16px;font-weight:700;}
+  .v-title.shop{color:#791F1F;}
+  .v-title.norm{color:#27500A;}
+  .v-sub{font-size:13px;margin-top:3px;}
+  .v-sub.shop{color:#A32D2D;}
+  .v-sub.norm{color:#3B6D11;}
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 18px 14px;}
+  .stat{background:#f7f7f7;border-radius:8px;padding:11px 13px;}
+  .stat-label{font-size:11px;color:#888;margin-bottom:3px;}
+  .stat-value{font-size:20px;font-weight:700;color:#111;}
+  .stat-value.danger{color:#A32D2D;}
+  .stat-value.success{color:#3B6D11;}
+  .conf-section{margin:0 18px 14px;}
+  .conf-title{font-size:12px;color:#888;margin-bottom:8px;}
+  .conf-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+  .conf-name{font-size:13px;color:#222;width:80px;flex-shrink:0;}
+  .conf-track{flex:1;height:7px;background:#eee;border-radius:99px;overflow:hidden;}
+  .conf-fill{height:100%;border-radius:99px;transition:width 1.2s ease;}
+  .conf-pct{font-size:12px;color:#888;width:34px;text-align:right;}
+  .output-section{padding:0 18px 18px;}
+  .output-label{font-size:13px;font-weight:600;color:#555;margin-bottom:8px;}
+  .output-section video{width:100%;border-radius:8px;background:#000;display:block;max-height:340px;object-fit:contain;}
+  .dl-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:13px;color:#333;cursor:pointer;background:#fff;width:100%;transition:background .12s;font-weight:500;}
+  .dl-btn:hover{background:#f5f5f5;}
+  .err-box{display:none;margin:0 18px 16px;padding:12px 14px;background:#FCEBEB;border-radius:8px;font-size:13px;color:#A32D2D;align-items:flex-start;gap:8px;}
+  .reset-btn{display:none;margin:0 18px 18px;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:13px;color:#555;background:#fff;cursor:pointer;width:calc(100% - 36px);transition:background .12s;}
+  .reset-btn:hover{background:#f5f5f5;}
+  .how-to{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:18px 20px;}
+  .how-to h3{font-size:13px;font-weight:600;color:#333;margin-bottom:12px;}
+  .step-row{display:flex;gap:12px;margin-bottom:10px;align-items:flex-start;}
+  .step-num{width:22px;height:22px;background:#E24B4A;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:1px;}
+  .step-text{font-size:13px;color:#444;line-height:1.5;}
+  .step-text code{background:#f3f3f3;border-radius:4px;padding:1px 6px;font-size:12px;color:#c0392b;font-family:monospace;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <span class="brand-name">ShopGuard AI — Shoplifting Detector</span>
+  </div>
+  <div class="api-status">
+    <div class="dot gray" id="status-dot"></div>
+    <span id="status-text">Checking API...</span>
+  </div>
+</div>
+
+<div class="body">
+
+  <!-- Upload Card -->
+  <div class="card">
+    <div class="card-head">
+      <span>Upload surveillance video</span>
+      <small id="file-name-display"></small>
+    </div>
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" accept="video/mp4,video/avi,video/quicktime,video/x-matroska" id="video-input" />
+      <div class="up-icon">&#128247;</div>
+      <div class="up-title">Drop a video here or click to browse</div>
+      <div class="up-sub">Supports MP4, AVI, MOV, MKV</div>
+    </div>
+    <div class="file-row" id="file-row">
+      <span class="file-name" id="file-name"></span>
+      <span class="file-size" id="file-size"></span>
+    </div>
+    <div class="preview-section" id="preview-section">
+      <video id="preview-video" controls></video>
+    </div>
+    <button class="analyze-btn" id="analyze-btn">&#128269; Analyze for shoplifting</button>
+    <div class="progress-section" id="progress-section">
+      <div class="p-steps">
+        <div class="p-step waiting" id="step-0">&#9711; Uploading video to API...</div>
+        <div class="p-step waiting" id="step-1">&#9711; Running YOLOv8 person detection...</div>
+        <div class="p-step waiting" id="step-2">&#9711; Extracting VideoMAE features...</div>
+        <div class="p-step waiting" id="step-3">&#9711; BiLSTM classification...</div>
+        <div class="p-step waiting" id="step-4">&#9711; Rendering annotated output...</div>
+      </div>
+      <div class="pbar-track"><div class="pbar-fill" id="pbar"></div></div>
+    </div>
+    <div class="err-box" id="err-box">
+      <span>&#9888;</span>
+      <span id="err-text"></span>
+    </div>
+    <button class="reset-btn" id="reset-btn">&#8635; Analyze another video</button>
+  </div>
+
+  <!-- Results Card -->
+  <div class="card" id="results-card" style="display:none;">
+    <div class="card-head"><span>Detection results</span></div>
+    <div id="results-section">
+      <div class="verdict-banner" id="verdict-banner">
+        <div class="v-icon" id="verdict-icon"></div>
+        <div>
+          <div class="v-title" id="verdict-title"></div>
+          <div class="v-sub" id="verdict-sub"></div>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat"><div class="stat-label">Confidence</div><div class="stat-value" id="s-conf">—</div></div>
+        <div class="stat"><div class="stat-label">Frames</div><div class="stat-value" id="s-frames">—</div></div>
+        <div class="stat"><div class="stat-label">Duration</div><div class="stat-value" id="s-dur">—</div></div>
+        <div class="stat"><div class="stat-label">FPS</div><div class="stat-value" id="s-fps">—</div></div>
+      </div>
+      <div class="conf-section">
+        <div class="conf-title">Class probabilities</div>
+        <div class="conf-row">
+          <div class="conf-name">Shoplifting</div>
+          <div class="conf-track"><div class="conf-fill" id="bar-shop" style="background:#E24B4A;width:0%;"></div></div>
+          <div class="conf-pct" id="pct-shop">—</div>
+        </div>
+        <div class="conf-row">
+          <div class="conf-name">Normal</div>
+          <div class="conf-track"><div class="conf-fill" id="bar-norm" style="background:#639922;width:0%;"></div></div>
+          <div class="conf-pct" id="pct-norm">—</div>
+        </div>
+      </div>
+      <div class="output-section" id="output-section" style="display:none;">
+        <div class="output-label">Annotated output video</div>
+        <video id="output-video" controls></video>
+        <button class="dl-btn" id="dl-btn">&#8681; Download annotated video</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How to run -->
+  <div class="how-to">
+    <h3>How to run</h3>
+    <div class="step-row"><div class="step-num">1</div><div class="step-text">Open terminal in VS Code and activate your virtual environment:<br><code>source ~/shoplifting_project/venv/bin/activate</code></div></div>
+    <div class="step-row"><div class="step-num">2</div><div class="step-text">Start the API server:<br><code>cd ~/shoplifting_project && python api.py</code></div></div>
+    <div class="step-row"><div class="step-num">3</div><div class="step-text">Wait until you see: <code>All models ready! Starting API...</code></div></div>
+    <div class="step-row"><div class="step-num">4</div><div class="step-text">Open this HTML file in your browser (double-click it). The green dot above means the API is connected.</div></div>
+    <div class="step-row"><div class="step-num">5</div><div class="step-text">Upload any video and click <strong>Analyze</strong>. The annotated output video will appear below the results.</div></div>
+  </div>
+
+</div>
+
+<script>
+const API = 'http://192.168.1.31:8000'; 
+let currentFile = null;
+let downloadUrl = null;
+const $ = id => document.getElementById(id);
+
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health', { signal: AbortSignal.timeout(2500) });
+    if (r.ok) {
+      $('status-dot').className = 'dot green';
+      $('status-text').textContent = 'API connected';
+    } else { throw 0; }
+  } catch {
+    $('status-dot').className = 'dot red';
+    $('status-text').textContent = 'API offline — run: python api.py';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 8000);
+
+$('video-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  currentFile = file;
+  $('preview-video').src = URL.createObjectURL(file);
+  $('preview-section').style.display = 'block';
+  $('file-row').style.display = 'flex';
+  $('file-name').textContent = file.name;
+  $('file-size').textContent = (file.size / (1024*1024)).toFixed(1) + ' MB';
+  $('file-name-display').textContent = file.name;
+  $('analyze-btn').style.display = 'flex';
+  $('upload-zone').style.display = 'none';
+  $('results-card').style.display = 'none';
+  $('err-box').style.display = 'none';
+  $('reset-btn').style.display = 'none';
+});
+
+$('analyze-btn').addEventListener('click', () => { if (currentFile) runAnalysis(currentFile); });
+
+$('reset-btn').addEventListener('click', () => {
+  currentFile = null; downloadUrl = null;
+  $('upload-zone').style.display = 'block';
+  $('file-row').style.display = 'none';
+  $('preview-section').style.display = 'none';
+  $('analyze-btn').style.display = 'none';
+  $('progress-section').style.display = 'none';
+  $('results-card').style.display = 'none';
+  $('err-box').style.display = 'none';
+  $('reset-btn').style.display = 'none';
+  $('file-name-display').textContent = '';
+  $('video-input').value = '';
+});
+
+function setStep(active) {
+  const pcts = [10, 30, 55, 80, 95, 100];
+  const labels = [
+    '&#9711; Uploading video to API...',
+    '&#9711; Running YOLOv8 person detection...',
+    '&#9711; Extracting VideoMAE features...',
+    '&#9711; BiLSTM classification...',
+    '&#9711; Rendering annotated output...'
+  ];
+  const doneIcon = '&#10003;';
+  const activeIcon = '&#9679;';
+  for (let i = 0; i < 5; i++) {
+    const el = $('step-' + i);
+    const txt = labels[i].replace('&#9711;', '');
+    if (i < active) {
+      el.className = 'p-step done';
+      el.innerHTML = doneIcon + txt;
+    } else if (i === active) {
+      el.className = 'p-step active';
+      el.innerHTML = activeIcon + txt;
+    } else {
+      el.className = 'p-step waiting';
+      el.innerHTML = '&#9711;' + txt;
+    }
+  }
+  $('pbar').style.width = (pcts[Math.min(active, 5)]) + '%';
+}
+
+async function runAnalysis(file) {
+  $('analyze-btn').style.display = 'none';
+  $('progress-section').style.display = 'block';
+  $('results-card').style.display = 'none';
+  $('err-box').style.display = 'none';
+  $('reset-btn').style.display = 'none';
+  setStep(0);
+
+  const timers = [];
+  [1500, 3500, 6000, 9000].forEach((ms, i) => {
+    timers.push(setTimeout(() => setStep(i + 1), ms));
+  });
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  try {
+    const resp = await fetch(API + '/predict', { method: 'POST', body: fd });
+    timers.forEach(t => clearTimeout(t));
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: 'Server error ' + resp.status }));
+      throw new Error(err.detail || 'Server error');
+    }
+    const data = await resp.json();
+    setStep(5);
+    setTimeout(() => {
+      $('progress-section').style.display = 'none';
+      showResults(data);
+    }, 600);
+  } catch (err) {
+    timers.forEach(t => clearTimeout(t));
+    $('progress-section').style.display = 'none';
+    $('err-box').style.display = 'flex';
+    $('err-text').textContent = err.message.includes('fetch')
+      ? 'Cannot reach API. Make sure api.py is running on port 8000.'
+      : err.message;
+    $('analyze-btn').style.display = 'flex';
+    $('reset-btn').style.display = 'block';
+  }
+}
+
+function showResults(data) {
+  const isShop = data.prediction === 'Shoplifting';
+  const shopPct = Math.round(data.shoplifting_prob * 100);
+  const normPct = 100 - shopPct;
+  // Confidence = probability of the PREDICTED class (not always shoplifting_prob)
+  const confPct = isShop ? shopPct : normPct;
+
+  $('verdict-banner').className = 'verdict-banner ' + (isShop ? 'shop' : 'norm');
+  $('verdict-icon').textContent = isShop ? '⚠️' : '✅';
+  $('verdict-title').className = 'v-title ' + (isShop ? 'shop' : 'norm');
+  $('verdict-title').textContent = isShop ? 'Shoplifting detected' : 'No shoplifting detected';
+  $('verdict-sub').className = 'v-sub ' + (isShop ? 'shop' : 'norm');
+  $('verdict-sub').textContent = isShop
+    ? confPct + '% confidence — review this footage immediately'
+    : confPct + '% confidence — behaviour appears normal';
+
+  $('s-conf').textContent = confPct + '%';
+  $('s-conf').className = 'stat-value ' + (isShop ? 'danger' : 'success');
+  $('s-frames').textContent = data.total_frames;
+  $('s-dur').textContent = data.duration_sec + 's';
+  $('s-fps').textContent = data.fps;
+
+  setTimeout(() => {
+    $('bar-shop').style.width = shopPct + '%';
+    $('bar-norm').style.width = normPct + '%';
+  }, 100);
+  $('pct-shop').textContent = shopPct + '%';
+  $('pct-norm').textContent = normPct + '%';
+
+  if (data.video_url) {
+    downloadUrl = API + data.video_url;
+    $('output-video').src = downloadUrl;
+    $('output-section').style.display = 'block';
+    $('dl-btn').onclick = () => {
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = 'shopguard_result_' + data.job_id + '.mp4';
+      a.click();
+    };
+  }
+
+  $('results-card').style.display = 'block';
+  $('reset-btn').style.display = 'block';
+}
+</script>
+</body>
+</html>
